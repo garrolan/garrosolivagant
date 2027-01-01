@@ -43,8 +43,13 @@ jobs:
                    if p.is_file() and p.suffix.lower() in {".html", ".htm"}]
           if not files:
               raise SystemExit("No HTML pages produced; refusing to deploy")
+          indexed = 0
           for page in files:
               html = page.read_bytes()
+              # Preserve Google's plain-text ownership verification response.
+              if re.fullmatch(rb"google-site-verification: google[0-9a-f]+\.html\s*", html):
+                  continue
+              indexed += 1
               prefix = re.match(rb"(?:\xef\xbb\xbf)?(?:\s|<!--.*?-->)*(?:<!doctype[^>]*>(?:\s|<!--.*?-->)*)?(?:<html(?:\s[^>]*)?>(?:\s|<!--.*?-->)*)?", html, re.I | re.S)
               pos = prefix.end()
               head = re.match(rb"<head(?:\s[^>]*)?>", html[pos:], re.I)
@@ -55,7 +60,7 @@ jobs:
               page.write_bytes(html[:pos] + directive + html[pos:])
               if directive not in page.read_bytes():
                   raise SystemExit(f"Failed to add robots directive: {page}")
-          print(f"Added noindex to {len(files)} HTML pages")
+          print(f"Added noindex to {indexed} HTML pages")
           PY
 
       - name: Upload Pages artifact
